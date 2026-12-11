@@ -1028,8 +1028,14 @@ def stream_agent(prompt: str, cwd: str, session_id: str = "",
             # issue #351: prompt 经 stdin 传输（不进 argv，规避 cmd 壳多行截断）
             _stdin = getattr(proc, "stdin", None)
             if backend.prompt_via_stdin and _stdin is not None:
-                _stdin.write(prompt.encode("utf-8"))
-                _stdin.close()
+                # 子进程可能在我们写完之前就退出（脚本不读 stdin、或启动即失败），
+                # 此时 write/close 会抛 BrokenPipeError。那不是执行失败的原因——真正原因在
+                # stderr/exit_code 里，所以只记日志，不让它变成未捕获异常。
+                try:
+                    _stdin.write(prompt.encode("utf-8"))
+                    _stdin.close()
+                except (BrokenPipeError, ValueError) as _pe:
+                    log.debug(f"{label}{backend.name} stdin closed early: {_pe}")
 
             collected_text = []
             new_session_id = use_session_id
