@@ -244,17 +244,27 @@ class TestRequirementsLocal:
         for dep in core_deps:
             assert dep in content, f"requirements-local.txt 应包含 {dep}"
 
-    def test_requirements_local_excludes_optional(self):
-        """requirements-local.txt 不包含可选依赖（OBS/MySQL/飞书）"""
+    def test_requirements_local_covers_unconditional_imports(self):
+        """requirements-local.txt 必须覆盖**代码里无条件 import 的**第三方依赖。
+
+        历史：本用例原先断言 pymysql/DBUtils/lark-oapi 是「可选依赖、不得出现」。
+        4cc5abbab（2026-11-06）指出了这个前提是错的：这些模块在启动路径上被无条件 import
+        （src/mysql_compat.py、src/im/feishu_async.py 等），缺了它们本地安装起不来。
+        因此本用例改为断言**当前契约**：无条件依赖必须在列，真正的云端可选依赖（OBS）不在列。
+        """
         path = os.path.join(_PROJECT_ROOT, "requirements-local.txt")
         with open(path, "r", encoding="utf-8") as f:
             content = f.read()
-        # 这些依赖不应出现在非注释行中
-        optional_deps = ["esdk-obs-python", "pymysql", "DBUtils", "lark-oapi"]
-        for dep in optional_deps:
-            lines = [l for l in content.split("\n") if l.strip() and not l.strip().startswith("#")]
+        lines = [l.strip() for l in content.split("\n") if l.strip() and not l.strip().startswith("#")]
+        # 启动路径无条件 import 的依赖：缺任何一个都无法启动
+        required_deps = ["requests", "pymysql", "DBUtils", "lark-oapi", "httpx"]
+        for dep in required_deps:
+            assert any(dep.lower() in line.lower() for line in lines), (
+                f"requirements-local.txt 缺少启动路径无条件依赖 {dep}")
+        # 真正的云端可选依赖：不得出现在非注释行
+        for dep in ["esdk-obs-python"]:
             for line in lines:
-                assert dep not in line, f"requirements-local.txt 非注释行不应包含 {dep}: {line}"
+                assert dep not in line, f"requirements-local.txt 非注释行不应包含云端可选依赖 {dep}: {line}"
 
 
 class TestStartPs1:
@@ -339,8 +349,14 @@ class TestReadmeCrossPlatform:
         assert "PowerShell" in content or "start.ps1" in content, "README.zh.md 应包含 Windows 指引"
 
     def test_readme_has_version_matrix(self):
-        """README.md 包含 Python 版本矩阵"""
+        """README.md 标注的 Python 版本要求必须是 >= 3.10。
+
+        历史：本用例原先断言 README 含 "3.9"。项目随后把最低版本抬到 3.10
+        （新式类型注解/语法；低于 3.10 启动时直接退出），README 已同步，用例未同步。
+        """
         path = os.path.join(_PROJECT_ROOT, "README.md")
         with open(path, "r", encoding="utf-8") as f:
             content = f.read()
-        assert "3.9" in content, "README 应标注 Python 3.9 版本要求"
+        assert ">= 3.10" in content, "README 应标注 Python >= 3.10 版本要求"
+        assert "3.9" not in content.split("Python", 1)[-1][:200], (
+            "README 不应再声称支持 3.9")

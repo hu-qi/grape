@@ -50,6 +50,21 @@ def _track_proc(proc: subprocess.Popen):
         _active_procs.add(proc)
 
 
+def _force_utf8_child_env(env: dict) -> dict:
+    """Issue #452 后续：让子进程用 UTF-8 输出，避免 Windows 下中英混排提示词变乱码。
+
+    Windows 上 Python 子进程默认按本地代码页（cp936 / cp1252）写 stdout，父进程按 UTF-8 读，
+    多行中文提示词回显就会出现替换字符（U+FFFD）而不是原文。这里显式给子进程设
+    ``PYTHONIOENCODING=utf-8`` 与 ``PYTHONUTF8=1``（不覆盖调用方已设的值）。
+    对非 Python 的子进程无害。
+    """
+    if not isinstance(env, dict):
+        return env
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    env.setdefault("PYTHONUTF8", "1")
+    return env
+
+
 def _untrack_proc(proc: subprocess.Popen):
     with _active_procs_lock:
         _active_procs.discard(proc)
@@ -983,6 +998,9 @@ def stream_agent(prompt: str, cwd: str, session_id: str = "",
             except Exception as _bw_e:
                 _note_bwrap_fail_once(
                     f"{label}{backend.name} bwrap wrap failed, running unsandboxed: {_bw_e}")
+
+        # Issue #452 后续：统一给子进程强制 UTF-8，避免 Windows 代码页导致中文乱码
+        _proc_env = _force_utf8_child_env(_proc_env)
 
         # 纯管道启动（与 main 一致；script 包装为临时对照，已按分析移除）
         proc = subprocess.Popen(

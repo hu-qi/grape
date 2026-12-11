@@ -45,6 +45,10 @@ def gitcode_calls(monkeypatch):
 
     def _fake_req(method, url, token="", body=None):
         recorded.append({"method": method, "url": url, "token": token, "body": body})
+        if method == "GET":
+            # Issue #640：GitCode 的 PATCH /issues 必须带 title，update_issue 会先 GET 回填。
+            # 替身必须回**上游真实形状**（含 title），否则会触发「title 回取为空」的 502。
+            return {"number": 7, "title": "upstream title", "body": "upstream body"}
         return {"ok": True, "echo": {"method": method, "url": url, "body": body}}
 
     monkeypatch.setattr("src.user.repo_manager._req", _fake_req)
