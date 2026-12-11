@@ -55,6 +55,12 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest pytest-asyncio pytest-timeout jsonschema
+      - name: Undeclared dependency check (issue #452 follow-up)
+        # 模块级 import 必须在 requirements 里声明：4cc5abbab 之前 pymysql/DBUtils/lark-oapi 只在注释里
+        # 写「可选」，装完 requirements-local.txt 启动即 ImportError。
+        run: |
+          python3 scripts/check-undeclared-deps.py
+          python3 -m pytest tests/test_check_undeclared_deps.py -q
       - name: Backend range-filter tests (issue #473)
         env:
           GITCODE_API_TOKEN: test_token
