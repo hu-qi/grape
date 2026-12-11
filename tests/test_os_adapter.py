@@ -199,6 +199,9 @@ class TestExtraSkillDirs:
         monkeypatch.delenv("RUNTIME_EXTRA_SKILL_DIRS", raising=False)
         assert os_adapter.extra_skill_dirs() == []
 
+    @pytest.mark.skipif(sys.platform == "win32",
+                        reason="POSIX 分隔符语义：Windows 主机上把 _IS_WINDOWS 改为 False "
+                               "并不能让 os.pathsep/路径规范化按 POSIX 工作")
     def test_unix_separator(self, monkeypatch, tmp_path):
         monkeypatch.setenv("RUNTIME_EXTRA_SKILL_DIRS", str(tmp_path))
         with patch.object(os_adapter, "_IS_WINDOWS", False):
@@ -266,6 +269,9 @@ class TestBunCacheDir:
             assert "bun-compile" in d
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="Windows 分支按设计忽略 GRAPE_BUN_CACHE_DIR（固定 %LOCALAPPDATA%\\grape\\bun-compile），"
+                           "本类用例覆盖的是 Unix 三级解析链（issue #857）")
 class TestOpencodeGetEnvBunCache:
     def _runtime(self):
         from src.runtime.opencode import OpencodeRuntime

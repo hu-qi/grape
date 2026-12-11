@@ -22,9 +22,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install deps
+        # pytest.ini 设了 asyncio_mode = auto 与 timeout = 120：
+        # 缺 pytest-asyncio 时 tests/im 的 async 用例整批报
+        # "async def functions are not natively supported"；缺 pytest-timeout 时 timeout 配置告警；
+        # jsonschema 供 OpenAPI 契约卡点使用。
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          pip install -r requirements.txt pytest pytest-asyncio pytest-timeout jsonschema
       - name: Windows prompt smoke tests (issue #351 + #452)
         env:
           GITCODE_API_TOKEN: test_token
@@ -44,9 +48,13 @@ jobs:
         with:
           node-version: "20"
       - name: Install deps
+        # pytest.ini 设了 asyncio_mode = auto 与 timeout = 120：
+        # 缺 pytest-asyncio 时 tests/im 的 async 用例整批报
+        # "async def functions are not natively supported"；缺 pytest-timeout 时 timeout 配置告警；
+        # jsonschema 供 OpenAPI 契约卡点使用。
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          pip install -r requirements.txt pytest pytest-asyncio pytest-timeout jsonschema
       - name: Backend range-filter tests (issue #473)
         env:
           GITCODE_API_TOKEN: test_token
